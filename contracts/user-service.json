@@ -1,0 +1,68 @@
+{
+  "service": "user-service",
+  "version": "2.1.0",
+  "baseUrl": "https://api.internal.yourorg.com/users",
+  "auth": {
+    "type": "internal-mtls",
+    "details": "Service-to-service calls use mTLS certificates managed by the platform team. No additional auth headers needed when calling from within the cluster. For local development, use the service mesh proxy."
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/v2/users/:id",
+      "description": "Get a user by ID. Returns 404 if not found. Always returns the full user object — there is no sparse/partial endpoint.",
+      "responseBody": "{\n  id: string;        // UUID\n  email: string;\n  name: string;\n  organizationId: string;\n  role: 'admin' | 'member' | 'viewer';\n  status: 'active' | 'suspended' | 'deleted';\n  createdAt: string; // ISO 8601\n  updatedAt: string; // ISO 8601\n}",
+      "errorResponses": [
+        "USER_NOT_FOUND (404): User does not exist or has been hard-deleted",
+        "INVALID_USER_ID (400): ID is not a valid UUID"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v2/users",
+      "description": "List users with optional filters. Paginated — returns max 100 per page. Use cursor-based pagination.",
+      "requestBody": "Query params:\n  organizationId?: string  // Filter by org\n  status?: string          // Filter by status\n  cursor?: string          // Pagination cursor from previous response\n  limit?: number           // 1-100, default 50",
+      "responseBody": "{\n  users: User[];          // Array of user objects\n  nextCursor: string | null; // null if no more pages\n  totalCount: number;     // Total matching users\n}"
+    },
+    {
+      "method": "GET",
+      "path": "/v2/users/:id/entitlements",
+      "description": "Get a user's feature entitlements. Used by the billing service to check what features a user's plan includes.",
+      "responseBody": "{\n  userId: string;\n  planId: string;\n  features: {\n    name: string;\n    enabled: boolean;\n    limit?: number;     // null = unlimited\n    currentUsage?: number;\n  }[];\n}"
+    }
+  ],
+  "models": [
+    {
+      "name": "User",
+      "description": "Core user entity. The source of truth for user identity across all services.",
+      "schema": "interface User {\n  id: string;\n  email: string;\n  name: string;\n  organizationId: string;\n  role: 'admin' | 'member' | 'viewer';\n  status: 'active' | 'suspended' | 'deleted';\n  createdAt: string;\n  updatedAt: string;\n}"
+    },
+    {
+      "name": "UserEntitlements",
+      "description": "Feature entitlements derived from the user's subscription plan.",
+      "schema": "interface UserEntitlements {\n  userId: string;\n  planId: string;\n  features: FeatureEntitlement[];\n}\n\ninterface FeatureEntitlement {\n  name: string;\n  enabled: boolean;\n  limit?: number;\n  currentUsage?: number;\n}"
+    }
+  ],
+  "errorCodes": [
+    {
+      "code": "USER_NOT_FOUND",
+      "httpStatus": 404,
+      "description": "The requested user does not exist."
+    },
+    {
+      "code": "INVALID_USER_ID",
+      "httpStatus": 400,
+      "description": "The provided user ID is not a valid UUID."
+    },
+    {
+      "code": "ORG_NOT_FOUND",
+      "httpStatus": 404,
+      "description": "The referenced organization does not exist."
+    },
+    {
+      "code": "RATE_LIMITED",
+      "httpStatus": 429,
+      "description": "Too many requests. Back off and retry with exponential backoff."
+    }
+  ]
+}

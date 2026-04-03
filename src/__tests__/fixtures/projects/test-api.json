@@ -1,0 +1,23 @@
+{
+  "name": "test-api",
+  "description": "A test API service.",
+  "type": "api-service",
+  "team": "payments",
+  "stack": {
+    "runtime": "Node.js 20",
+    "framework": "Fastify",
+    "database": "PostgreSQL",
+    "testFramework": "Vitest"
+  },
+  "architecture": {
+    "overview": "A Fastify API service.",
+    "directoryStructure": "src/\n├── api/\n├── services/\n└── repositories/",
+    "rules": [
+      "Route handlers must not contain business logic.",
+      "All monetary values stored as integer cents."
+    ],
+    "layerHierarchy": ["api", "services", "repositories", "database"]
+  },
+  "canonicalExamples": [],
+  "ruleOverrides": {}
+}

@@ -1,0 +1,69 @@
+{
+  "name": "billing-service",
+  "description": "Handles subscription management, invoice generation, payment processing via Stripe, and usage-based billing calculations. The financial core of the platform — correctness here is critical.",
+  "type": "api-service",
+  "team": "payments",
+  "stack": {
+    "runtime": "Node.js 20",
+    "framework": "Fastify",
+    "database": "PostgreSQL 16 via Prisma",
+    "testFramework": "Vitest"
+  },
+  "architecture": {
+    "overview": "A layered API service following strict separation of concerns. Route handlers are thin — they validate input, call a service, and format the response. Business logic lives entirely in the services layer. Data access is isolated in repositories that return domain types, never raw database rows. All monetary values are stored as integers (cents) to avoid floating-point precision issues.",
+    "directoryStructure": "src/\n├── api/           # Route handlers — thin, delegate to services\n│   ├── invoices/\n│   ├── subscriptions/\n│   └── webhooks/\n├── services/      # Business logic — where the real work happens\n│   ├── billing/\n│   ├── invoicing/\n│   └── payments/\n├── repositories/  # Data access — only place that touches the DB\n├── domain/        # Types, interfaces, value objects, errors\n│   ├── types.ts\n│   ├── errors.ts\n│   └── money.ts   # Money value object (integer cents)\n├── middleware/     # Auth, rate limiting, request logging\n├── integrations/  # External service clients (Stripe, etc.)\n├── utils/         # Pure utility functions\n└── __tests__/     # Mirrors src/ structure",
+    "rules": [
+      "Every API request follows: Route Handler → Input Validation (Zod) → Service → Repository → Database. Route handlers NEVER contain business logic.",
+      "All monetary values use the Money value object. Never use raw numbers for currency. All storage is in integer cents. Display formatting happens only at the API boundary.",
+      "All errors extend AppError. Each error has a machine-readable code, HTTP status mapping, and preserves cause chains.",
+      "All Stripe calls go through the stripe-client integration wrapper. Never import Stripe directly in services. The client wraps Stripe errors into domain errors and handles idempotency keys.",
+      "Invoice calculations must be deterministic — same input always produces same output.",
+      "Stripe webhook handlers must be idempotent. Re-processing the same event must not create duplicate charges.",
+      "All database writes that affect billing state must be wrapped in transactions.",
+      "User-facing money formatting happens ONLY at the API response boundary, never in services or repositories."
+    ],
+    "layerHierarchy": [
+      "api",
+      "services",
+      "repositories",
+      "database"
+    ]
+  },
+  "canonicalExamples": [
+    {
+      "label": "API Endpoint",
+      "path": "src/api/invoices/create-invoice.ts",
+      "rationale": "Demonstrates input validation with Zod, clean service delegation, proper error handling, and response formatting."
+    },
+    {
+      "label": "Business Logic Service",
+      "path": "src/services/billing/calculate-invoice.ts",
+      "rationale": "Shows how to isolate complex business logic with explicit inputs/outputs, domain types, and comprehensive error handling."
+    },
+    {
+      "label": "Repository Pattern",
+      "path": "src/repositories/invoice-repository.ts",
+      "rationale": "Demonstrates Prisma usage with domain type mapping, transaction support, and clean query patterns."
+    },
+    {
+      "label": "Integration Test",
+      "path": "src/__tests__/services/billing/calculate-invoice.test.ts",
+      "rationale": "Shows behavior-driven testing with realistic fixtures, edge case coverage, and no implementation detail testing."
+    }
+  ],
+  "ruleOverrides": {
+    "quality/no-ai-slop": "error"
+  },
+  "integrations": [
+    {
+      "serviceName": "user-service",
+      "protocol": "rest",
+      "contractPath": "contracts/user-service.json"
+    },
+    {
+      "serviceName": "notification-service",
+      "protocol": "events",
+      "contractPath": "contracts/notification-service.json"
+    }
+  ]
+}

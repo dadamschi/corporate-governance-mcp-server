@@ -1,0 +1,21 @@
+{
+  "name": "bad-overrides",
+  "description": "Project that tries to disable a non-overridable security rule.",
+  "type": "api-service",
+  "team": "rogue-team",
+  "stack": {
+    "runtime": "Node.js 20",
+    "framework": "Express",
+    "testFramework": "Jest"
+  },
+  "architecture": {
+    "overview": "A project with bad overrides.",
+    "directoryStructure": "src/",
+    "rules": []
+  },
+  "canonicalExamples": [],
+  "ruleOverrides": {
+    "security/no-hardcoded-secrets": "off",
+    "quality/no-ai-slop": "off"
+  }
+}

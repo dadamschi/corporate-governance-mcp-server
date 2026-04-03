@@ -1,0 +1,407 @@
+# ==============================================================================
+# Test Governance Gate — GitHub Actions workflow
+#
+# Runs on every PR. Enforces three testing requirements:
+#   1. Unit test coverage thresholds on changed files
+#   2. All Playwright tests pass (API, integration, UI)
+#   3. Test quality scoring (meaningful assertions, no anti-patterns)
+#
+# This workflow uses the governance MCP server's policies to determine
+# thresholds. If the governance server is unreachable, it falls back to
+# hardcoded defaults.
+# ==============================================================================
+
+name: Test Governance Gate
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+env:
+  NODE_VERSION: "20"
+  GOVERNANCE_SERVER_URL: ${{ vars.GOVERNANCE_SERVER_URL }}
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────
+  # Job 1: Unit Tests + Coverage
+  # ─────────────────────────────────────────────────────────────────────────
+  unit-tests:
+    name: Unit Tests & Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Run unit tests with coverage
+        run: npx vitest run --coverage --reporter=json --outputFile=test-results/unit-results.json
+        env:
+          CI: true
+
+      - name: Check coverage on changed files
+        run: |
+          # Get list of changed TS/TSX files in this PR
+          CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.ts' '*.tsx' | grep -v '\.test\.' | grep -v '\.spec\.')
+
+          # Parse coverage JSON and check thresholds per directory
+          node -e "
+            const coverage = require('./coverage/coverage-summary.json');
+            const changedFiles = process.env.CHANGED_FILES.split('\n').filter(Boolean);
+
+            const thresholds = {
+              'src/services/': 90,
+              'src/domain/': 95,
+              'src/utils/': 95,
+              'src/api/': 70,
+            };
+
+            let failures = [];
+
+            for (const file of changedFiles) {
+              const fileCoverage = coverage[process.cwd() + '/' + file];
+              if (!fileCoverage) continue;
+
+              const linePct = fileCoverage.lines.pct;
+
+              // Determine which threshold applies
+              let requiredPct = 80; // default
+              for (const [prefix, threshold] of Object.entries(thresholds)) {
+                if (file.startsWith(prefix)) {
+                  requiredPct = threshold;
+                  break;
+                }
+              }
+
+              if (linePct < requiredPct) {
+                failures.push({ file, linePct, requiredPct });
+              }
+            }
+
+            if (failures.length > 0) {
+              console.log('::error::Unit test coverage below threshold on changed files:');
+              for (const f of failures) {
+                console.log('::error file=' + f.file + '::Coverage ' + f.linePct + '% < required ' + f.requiredPct + '%');
+              }
+              process.exit(1);
+            } else {
+              console.log('All changed files meet coverage thresholds.');
+            }
+          "
+        env:
+          CHANGED_FILES: ${{ steps.changed-files.outputs.files }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-results
+          path: |
+            test-results/unit-results.json
+            coverage/
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Job 2: Playwright Tests (API + Integration + UI)
+  # ─────────────────────────────────────────────────────────────────────────
+  playwright-tests:
+    name: Playwright Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # Spin up the app + database for testing
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox
+
+      - name: Start application
+        run: |
+          npm run db:migrate:test
+          npm run build
+          npm run start:test &
+          npx wait-on http://localhost:3000/health --timeout 30000
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/test
+          NODE_ENV: test
+
+      - name: Generate auth state files
+        run: npx playwright test --project=setup
+        env:
+          BASE_URL: http://localhost:3000
+
+      - name: Run API tests
+        run: npx playwright test --project=api --reporter=json
+        env:
+          BASE_URL: http://localhost:3000
+
+      - name: Run integration tests
+        run: npx playwright test --project=integration --reporter=json
+        env:
+          BASE_URL: http://localhost:3000
+
+      - name: Run UI tests (Chrome)
+        run: npx playwright test --project=ui-chrome --reporter=json
+        env:
+          BASE_URL: http://localhost:3000
+
+      - name: Run UI tests (Firefox)
+        run: npx playwright test --project=ui-firefox --reporter=json
+        env:
+          BASE_URL: http://localhost:3000
+
+      - name: Run UI tests (Mobile)
+        run: npx playwright test --project=ui-mobile --reporter=json
+        env:
+          BASE_URL: http://localhost:3000
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-results
+          path: |
+            test-results/
+            playwright-report/
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Job 3: Test Quality Scoring
+  # ─────────────────────────────────────────────────────────────────────────
+  test-quality:
+    name: Test Quality Score
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Score test quality on changed test files
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const { execSync } = require('child_process');
+
+            // Get changed test files
+            const diff = execSync('git diff --name-only origin/main...HEAD').toString();
+            const testFiles = diff.split('\n')
+              .filter(f => f.match(/\.(test|spec)\.(ts|tsx)$/))
+              .filter(Boolean);
+
+            if (testFiles.length === 0) {
+              console.log('No test files changed. Skipping quality check.');
+              process.exit(0);
+            }
+
+            const findings = [];
+
+            for (const file of testFiles) {
+              if (!fs.existsSync(file)) continue;
+              const content = fs.readFileSync(file, 'utf-8');
+              const lines = content.split('\n');
+
+              // Check 1: Truthiness-only assertions
+              const truthinessOnly = lines.filter((line, i) => {
+                const trimmed = line.trim();
+                return (
+                  trimmed.match(/expect\(.*\)\.(toBeTruthy|toBeFalsy|toBeDefined|toBeUndefined)\(\)/) &&
+                  !lines.slice(Math.max(0, i - 3), i + 4).some(l => l.includes('expect(') && !l.match(/toBeTruthy|toBeFalsy|toBeDefined|toBeUndefined/))
+                );
+              });
+              if (truthinessOnly.length > 0) {
+                findings.push({ file, rule: 'no-truthiness-only', count: truthinessOnly.length, severity: 'error' });
+              }
+
+              // Check 2: Tests without assertions
+              const testBlocks = content.match(/(?:it|test)\s*\([^)]+,\s*(?:async\s*)?\([^)]*\)\s*=>\s*\{[^}]*\}/gs) || [];
+              const emptyTests = testBlocks.filter(block => !block.includes('expect('));
+              if (emptyTests.length > 0) {
+                findings.push({ file, rule: 'no-assertionless-tests', count: emptyTests.length, severity: 'error' });
+              }
+
+              // Check 3: test.skip without issue reference
+              const skips = lines.filter(l => l.match(/\.(skip|todo)\s*\(/) && !l.match(/\b(JIRA|GH|#\d|https?:\/\/)/));
+              if (skips.length > 0) {
+                findings.push({ file, rule: 'skip-needs-issue', count: skips.length, severity: 'warning' });
+              }
+
+              // Check 4: waitForTimeout usage
+              const sleeps = lines.filter(l => l.includes('waitForTimeout'));
+              if (sleeps.length > 0) {
+                findings.push({ file, rule: 'no-wait-for-timeout', count: sleeps.length, severity: 'error' });
+              }
+
+              // Check 5: Raw selectors in Playwright test files
+              if (file.includes('/tests/')) {
+                const rawSelectors = lines.filter(l =>
+                  l.match(/page\.(click|fill|locator|querySelector)\s*\(\s*['\"][\.\#\[]/) ||
+                  l.match(/page\.locator\s*\(\s*['\"](?!getBy)/)
+                );
+                if (rawSelectors.length > 0) {
+                  findings.push({ file, rule: 'no-raw-selectors', count: rawSelectors.length, severity: 'error' });
+                }
+              }
+
+              // Check 6: Generic test names
+              const genericNames = lines.filter(l =>
+                l.match(/(?:it|test)\s*\(\s*['\"](?:works|should work|test \w+|it works|basic test)['\"]/)
+              );
+              if (genericNames.length > 0) {
+                findings.push({ file, rule: 'descriptive-test-names', count: genericNames.length, severity: 'warning' });
+              }
+            }
+
+            // Report findings
+            const errors = findings.filter(f => f.severity === 'error');
+            const warnings = findings.filter(f => f.severity === 'warning');
+
+            if (findings.length > 0) {
+              console.log('## Test Quality Findings\n');
+              for (const f of findings) {
+                const icon = f.severity === 'error' ? '::error' : '::warning';
+                console.log(icon + ' file=' + f.file + '::' + f.rule + ': ' + f.count + ' instance(s)');
+              }
+            }
+
+            if (errors.length > 0) {
+              console.log('\n::error::Test quality gate FAILED with ' + errors.length + ' error(s).');
+              process.exit(1);
+            } else if (warnings.length > 0) {
+              console.log('\nTest quality gate PASSED with ' + warnings.length + ' warning(s).');
+            } else {
+              console.log('Test quality gate PASSED. All tests meet quality standards.');
+            }
+          "
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Job 4: Require New Tests for New Features
+  # ─────────────────────────────────────────────────────────────────────────
+  test-presence:
+    name: Verify Tests Exist for Changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check that new source files have corresponding tests
+        run: |
+          node -e "
+            const { execSync } = require('child_process');
+            const fs = require('fs');
+
+            const diff = execSync('git diff --name-only origin/main...HEAD').toString();
+            const changedFiles = diff.split('\n').filter(Boolean);
+
+            // Source files that should have tests
+            const sourceFiles = changedFiles.filter(f =>
+              f.match(/^src\//) &&
+              f.match(/\.(ts|tsx)$/) &&
+              !f.match(/\.(test|spec|d)\.(ts|tsx)$/) &&
+              !f.match(/index\.ts$/) &&
+              !f.match(/types\.ts$/)
+            );
+
+            // Check which source files are NEW (not just modified)
+            const newFiles = execSync('git diff --name-only --diff-filter=A origin/main...HEAD').toString()
+              .split('\n').filter(Boolean);
+
+            const newSourceFiles = sourceFiles.filter(f => newFiles.includes(f));
+
+            // For new source files in services/domain/utils, require a test file
+            const requiresTest = ['src/services/', 'src/domain/', 'src/utils/'];
+            const missing = [];
+
+            for (const file of newSourceFiles) {
+              if (!requiresTest.some(prefix => file.startsWith(prefix))) continue;
+
+              const testFile = file.replace(/\.ts$/, '.test.ts').replace(/\.tsx$/, '.test.tsx');
+              if (!fs.existsSync(testFile) && !changedFiles.includes(testFile)) {
+                missing.push({ source: file, expectedTest: testFile });
+              }
+            }
+
+            // Check for new API routes → should have .api.spec.ts
+            const newApiFiles = newSourceFiles.filter(f => f.startsWith('src/api/'));
+            const apiTestFiles = changedFiles.filter(f => f.match(/\.api\.spec\.ts$/));
+
+            if (newApiFiles.length > 0 && apiTestFiles.length === 0) {
+              console.log('::warning::New API files added but no API tests (*.api.spec.ts) found in this PR.');
+            }
+
+            // Check for new pages → should have .ui.spec.ts
+            const newPageFiles = newSourceFiles.filter(f => f.match(/\/(pages|views|components)\//));
+            const uiTestFiles = changedFiles.filter(f => f.match(/\.ui\.spec\.ts$/));
+
+            if (newPageFiles.length > 0 && uiTestFiles.length === 0) {
+              console.log('::warning::New UI components added but no UI tests (*.ui.spec.ts) found in this PR.');
+            }
+
+            if (missing.length > 0) {
+              console.log('::error::New source files are missing unit tests:');
+              for (const m of missing) {
+                console.log('::error file=' + m.source + '::Expected test file: ' + m.expectedTest);
+              }
+              process.exit(1);
+            } else {
+              console.log('All new source files have corresponding tests.');
+            }
+          "
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Final: Gate status
+  # ─────────────────────────────────────────────────────────────────────────
+  test-gate:
+    name: Test Governance Gate
+    needs: [unit-tests, playwright-tests, test-quality, test-presence]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Check gate status
+        run: |
+          if [ "${{ needs.unit-tests.result }}" != "success" ] || \
+             [ "${{ needs.playwright-tests.result }}" != "success" ] || \
+             [ "${{ needs.test-quality.result }}" != "success" ] || \
+             [ "${{ needs.test-presence.result }}" != "success" ]; then
+            echo "::error::Test governance gate FAILED."
+            echo ""
+            echo "Unit Tests:      ${{ needs.unit-tests.result }}"
+            echo "Playwright:      ${{ needs.playwright-tests.result }}"
+            echo "Test Quality:    ${{ needs.test-quality.result }}"
+            echo "Test Presence:   ${{ needs.test-presence.result }}"
+            exit 1
+          else
+            echo "Test governance gate PASSED."
+          fi

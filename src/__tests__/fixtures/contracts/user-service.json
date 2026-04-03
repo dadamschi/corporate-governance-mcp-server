@@ -1,0 +1,27 @@
+{
+  "service": "user-service",
+  "version": "2.0.0",
+  "baseUrl": "https://api.internal.test.com/users",
+  "auth": {
+    "type": "internal-mtls",
+    "details": "Service-to-service mTLS."
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/v2/users/:id",
+      "description": "Get a user by ID.",
+      "responseBody": "{ id: string; email: string; name: string; }"
+    }
+  ],
+  "models": [
+    {
+      "name": "User",
+      "description": "Core user entity.",
+      "schema": "interface User { id: string; email: string; name: string; }"
+    }
+  ],
+  "errorCodes": [
+    { "code": "USER_NOT_FOUND", "httpStatus": 404, "description": "User does not exist." }
+  ]
+}

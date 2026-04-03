@@ -1,0 +1,325 @@
+{
+  "packageName": "@yourorg/design-system",
+  "version": "3.2.0",
+  "generatedAt": "2026-04-01T12:00:00Z",
+  "components": [
+    {
+      "name": "Button",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/Button",
+      "version": "3.2.0",
+      "description": "Primary interactive element for triggering actions. Handles loading states, icon placement, and disabled states with full accessibility.",
+      "usageGuidance": "Use for any user-initiated action. Use variant='primary' for the main page action, 'secondary' for supporting actions, 'destructive' for delete/remove actions, and 'ghost' for low-emphasis actions in toolbars or inline contexts.",
+      "props": [
+        { "name": "variant", "type": "'primary' | 'secondary' | 'destructive' | 'ghost' | 'outline'", "required": false, "defaultValue": "'primary'", "description": "Visual style variant" },
+        { "name": "size", "type": "'sm' | 'md' | 'lg'", "required": false, "defaultValue": "'md'", "description": "Button size" },
+        { "name": "isLoading", "type": "boolean", "required": false, "defaultValue": "false", "description": "Shows loading spinner and disables interaction" },
+        { "name": "isDisabled", "type": "boolean", "required": false, "defaultValue": "false", "description": "Disables the button" },
+        { "name": "leftIcon", "type": "ReactNode", "required": false, "description": "Icon rendered before the label" },
+        { "name": "rightIcon", "type": "ReactNode", "required": false, "description": "Icon rendered after the label" },
+        { "name": "onClick", "type": "(event: MouseEvent) => void", "required": false, "description": "Click handler" },
+        { "name": "type", "type": "'button' | 'submit' | 'reset'", "required": false, "defaultValue": "'button'", "description": "HTML button type" }
+      ],
+      "variants": [
+        { "name": "primary", "description": "Bold fill — the main call to action on a page" },
+        { "name": "secondary", "description": "Subtle fill — supporting actions alongside a primary button" },
+        { "name": "destructive", "description": "Red fill — delete, remove, or other irreversible actions" },
+        { "name": "ghost", "description": "No fill — low-emphasis actions in toolbars or dense layouts" },
+        { "name": "outline", "description": "Border only — medium-emphasis alternative to ghost" }
+      ],
+      "keywords": ["action", "click", "submit", "cta", "call to action", "trigger", "press"],
+      "category": "data-input",
+      "a11y": [
+        "Renders as native <button> element",
+        "aria-disabled used instead of disabled attribute for screen reader visibility",
+        "Loading state announced via aria-live region",
+        "Focus ring visible in all color modes"
+      ],
+      "compositionNotes": "Use within Flex or Stack for button groups. Combine with Tooltip for icon-only buttons. Pair with AlertDialog for destructive actions requiring confirmation."
+    },
+    {
+      "name": "TextInput",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/TextInput",
+      "version": "3.2.0",
+      "description": "Single-line text input with label, helper text, error states, and optional leading/trailing elements like icons or buttons.",
+      "usageGuidance": "Use for any single-line text entry. For multi-line, use TextArea. For search, use SearchInput which adds search icon and clear button. Always provide a label — if visually hidden, use aria-label.",
+      "props": [
+        { "name": "label", "type": "string", "required": true, "description": "Visible label text" },
+        { "name": "value", "type": "string", "required": false, "description": "Controlled value" },
+        { "name": "onChange", "type": "(value: string) => void", "required": false, "description": "Change handler" },
+        { "name": "placeholder", "type": "string", "required": false, "description": "Placeholder text" },
+        { "name": "error", "type": "string", "required": false, "description": "Error message — triggers error visual state" },
+        { "name": "helperText", "type": "string", "required": false, "description": "Helper text below the input" },
+        { "name": "isRequired", "type": "boolean", "required": false, "defaultValue": "false", "description": "Marks the field as required" },
+        { "name": "isDisabled", "type": "boolean", "required": false, "defaultValue": "false", "description": "Disables the input" },
+        { "name": "size", "type": "'sm' | 'md' | 'lg'", "required": false, "defaultValue": "'md'", "description": "Input size" },
+        { "name": "leadingElement", "type": "ReactNode", "required": false, "description": "Element inside the input, before the text" },
+        { "name": "trailingElement", "type": "ReactNode", "required": false, "description": "Element inside the input, after the text" }
+      ],
+      "variants": [],
+      "keywords": ["input", "text", "field", "form", "entry", "type", "write", "text field", "text box"],
+      "category": "data-input",
+      "a11y": [
+        "Label associated via htmlFor/id",
+        "Error announced via aria-describedby",
+        "Required state via aria-required",
+        "Helper text linked via aria-describedby"
+      ]
+    },
+    {
+      "name": "Card",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/Card",
+      "version": "3.2.0",
+      "description": "Container component for grouping related content with consistent elevation, padding, and border radius. Supports header, body, and footer sections.",
+      "usageGuidance": "Use for any content grouping that needs visual separation from the background. Use variant='elevated' for content that should pop, 'outlined' for subtle grouping, 'filled' for secondary-background groups. Do NOT use for clickable items — use CardButton for interactive cards.",
+      "props": [
+        { "name": "variant", "type": "'elevated' | 'outlined' | 'filled'", "required": false, "defaultValue": "'elevated'", "description": "Visual style" },
+        { "name": "size", "type": "'sm' | 'md' | 'lg'", "required": false, "defaultValue": "'md'", "description": "Padding scale" },
+        { "name": "isFullWidth", "type": "boolean", "required": false, "defaultValue": "false", "description": "Stretches to fill parent width" }
+      ],
+      "variants": [
+        { "name": "elevated", "description": "Drop shadow — content that pops off the page" },
+        { "name": "outlined", "description": "Border only — subtle content grouping" },
+        { "name": "filled", "description": "Background fill — secondary-surface grouping" }
+      ],
+      "keywords": ["container", "group", "box", "panel", "section", "tile", "surface"],
+      "category": "layout",
+      "compositionNotes": "Use Card.Header, Card.Body, and Card.Footer for structured layouts. Compose with Stack internally for content flow. Nest within Grid for card grids."
+    },
+    {
+      "name": "ProfileCard",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/ProfileCard",
+      "version": "3.2.0",
+      "description": "Displays a person's profile information: avatar, name, subtitle (role/title), and optional action area. Used for team members, user profiles, and contact cards.",
+      "usageGuidance": "Use wherever you need to display a person's identity. For lists of people, use within a Grid or Stack. Use variant='compact' in dense layouts like sidebars. Use variant='expanded' for profile pages or detail panels.",
+      "props": [
+        { "name": "name", "type": "string", "required": true, "description": "Person's display name" },
+        { "name": "avatar", "type": "string", "required": false, "description": "Avatar image URL" },
+        { "name": "subtitle", "type": "string", "required": false, "description": "Secondary text — role, title, email" },
+        { "name": "variant", "type": "'compact' | 'standard' | 'expanded'", "required": false, "defaultValue": "'standard'", "description": "Layout density" },
+        { "name": "actions", "type": "ReactNode", "required": false, "description": "Action buttons rendered in the card footer" },
+        { "name": "isOnline", "type": "boolean", "required": false, "description": "Shows online status indicator" }
+      ],
+      "variants": [
+        { "name": "compact", "description": "Inline layout — avatar, name, subtitle in a row. For lists and sidebars." },
+        { "name": "standard", "description": "Stacked layout — avatar above name and subtitle. Default for most contexts." },
+        { "name": "expanded", "description": "Full layout with action area — for profile pages and detail panels." }
+      ],
+      "keywords": ["profile", "user", "person", "avatar", "team member", "contact", "identity", "member card", "user card"],
+      "category": "data-display",
+      "a11y": [
+        "Avatar has alt text derived from name",
+        "Online status announced via aria-label",
+        "Card region labeled with person's name"
+      ]
+    },
+    {
+      "name": "DataTable",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/DataTable",
+      "version": "3.2.0",
+      "description": "Full-featured data table with sorting, pagination, row selection, column resizing, and search. Handles loading and empty states.",
+      "usageGuidance": "Use for any tabular data display. For simple key-value pairs, use DescriptionList instead. For very large datasets (10k+ rows), use VirtualizedTable which renders only visible rows.",
+      "props": [
+        { "name": "columns", "type": "ColumnDef[]", "required": true, "description": "Column definitions" },
+        { "name": "data", "type": "T[]", "required": true, "description": "Row data" },
+        { "name": "onSort", "type": "(column: string, direction: 'asc' | 'desc') => void", "required": false, "description": "Sort handler" },
+        { "name": "onRowSelect", "type": "(selectedRows: T[]) => void", "required": false, "description": "Row selection handler" },
+        { "name": "isLoading", "type": "boolean", "required": false, "defaultValue": "false", "description": "Shows loading skeleton" },
+        { "name": "emptyState", "type": "ReactNode", "required": false, "description": "Custom empty state content" },
+        { "name": "pageSize", "type": "number", "required": false, "defaultValue": "25", "description": "Rows per page" },
+        { "name": "isSearchable", "type": "boolean", "required": false, "defaultValue": "false", "description": "Enables search/filter bar" }
+      ],
+      "variants": [
+        { "name": "default", "description": "Standard table with borders and striped rows" },
+        { "name": "minimal", "description": "No borders, clean look for dashboards" }
+      ],
+      "keywords": ["table", "grid", "data", "list", "rows", "columns", "sortable", "pagination", "tabular", "spreadsheet"],
+      "category": "data-display",
+      "a11y": [
+        "Renders as native <table> with proper thead/tbody",
+        "Sortable columns announced via aria-sort",
+        "Row selection via checkbox with aria-checked",
+        "Pagination controls labeled with aria-label"
+      ]
+    },
+    {
+      "name": "Modal",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/Modal",
+      "version": "3.2.0",
+      "description": "Overlay dialog for focused tasks, confirmations, and forms. Traps focus, blocks background interaction, and supports close on Escape.",
+      "usageGuidance": "Use for content that requires focused attention and blocks the rest of the page. For non-blocking floating content, use Popover. For confirmations, use AlertDialog which pre-wires confirm/cancel buttons. For long forms, consider a full page or drawer instead.",
+      "props": [
+        { "name": "isOpen", "type": "boolean", "required": true, "description": "Controls visibility" },
+        { "name": "onClose", "type": "() => void", "required": true, "description": "Close handler" },
+        { "name": "title", "type": "string", "required": true, "description": "Modal title" },
+        { "name": "size", "type": "'sm' | 'md' | 'lg' | 'xl'", "required": false, "defaultValue": "'md'", "description": "Modal width" },
+        { "name": "hasCloseButton", "type": "boolean", "required": false, "defaultValue": "true", "description": "Shows X close button in header" }
+      ],
+      "variants": [],
+      "keywords": ["dialog", "overlay", "popup", "lightbox", "window", "modal dialog", "confirmation"],
+      "category": "overlay",
+      "a11y": [
+        "Focus trapped within modal when open",
+        "Escape key closes modal",
+        "Background content hidden via aria-hidden",
+        "Title linked via aria-labelledby",
+        "Focus returned to trigger on close"
+      ]
+    },
+    {
+      "name": "Toast",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/Toast",
+      "version": "3.2.0",
+      "description": "Brief non-blocking notification that appears temporarily to confirm an action or surface a status change. Auto-dismisses after a timeout.",
+      "usageGuidance": "Use for transient feedback: 'Saved successfully', 'Email sent', 'Item deleted'. For persistent messages that require action, use Alert. For errors that need user attention, use Alert with variant='error' instead of Toast.",
+      "props": [
+        { "name": "message", "type": "string", "required": true, "description": "Toast message" },
+        { "name": "variant", "type": "'success' | 'error' | 'warning' | 'info'", "required": false, "defaultValue": "'info'", "description": "Visual style and icon" },
+        { "name": "duration", "type": "number", "required": false, "defaultValue": "5000", "description": "Auto-dismiss time in ms" },
+        { "name": "hasAction", "type": "boolean", "required": false, "description": "Shows an action button (e.g., Undo)" },
+        { "name": "actionLabel", "type": "string", "required": false, "description": "Action button label" },
+        { "name": "onAction", "type": "() => void", "required": false, "description": "Action button handler" }
+      ],
+      "variants": [
+        { "name": "success", "description": "Green — successful completion" },
+        { "name": "error", "description": "Red — operation failed" },
+        { "name": "warning", "description": "Yellow — caution" },
+        { "name": "info", "description": "Blue — neutral information" }
+      ],
+      "keywords": ["notification", "alert", "message", "snackbar", "feedback", "status", "flash"],
+      "category": "feedback",
+      "a11y": [
+        "Announced via aria-live='polite'",
+        "Action button focusable",
+        "Does not steal focus from current task"
+      ]
+    },
+    {
+      "name": "Navigation",
+      "package": "@yourorg/design-system",
+      "importPath": "@yourorg/design-system/components/Navigation",
+      "version": "3.2.0",
+      "description": "Primary application navigation component with support for nested items, icons, badges, and collapsible sections. Renders as sidebar or top bar.",
+      "usageGuidance": "Use as the primary navigation for the application. Use variant='sidebar' for left-hand navigation, 'topbar' for horizontal navigation. Compose with Navigation.Item, Navigation.Section, and Navigation.Divider.",
+      "props": [
+        { "name": "variant", "type": "'sidebar' | 'topbar'", "required": false, "defaultValue": "'sidebar'", "description": "Navigation orientation" },
+        { "name": "isCollapsed", "type": "boolean", "required": false, "defaultValue": "false", "description": "Collapses sidebar to icon-only mode" },
+        { "name": "activeItem", "type": "string", "required": false, "description": "ID of the currently active navigation item" }
+      ],
+      "variants": [
+        { "name": "sidebar", "description": "Vertical sidebar navigation" },
+        { "name": "topbar", "description": "Horizontal top bar navigation" }
+      ],
+      "keywords": ["nav", "menu", "sidebar", "top bar", "navigation bar", "app nav", "links", "routing"],
+      "category": "navigation",
+      "a11y": [
+        "Renders as <nav> with aria-label",
+        "Active item indicated via aria-current='page'",
+        "Collapsible sections use aria-expanded",
+        "Keyboard arrow navigation between items"
+      ]
+    }
+  ],
+  "tokens": [
+    { "name": "color.primary.50", "category": "color", "value": "#EFF6FF", "description": "Lightest primary tint — backgrounds" },
+    { "name": "color.primary.100", "category": "color", "value": "#DBEAFE", "description": "Light primary — hover backgrounds" },
+    { "name": "color.primary.500", "category": "color", "value": "#3B82F6", "description": "Primary brand color — buttons, links" },
+    { "name": "color.primary.600", "category": "color", "value": "#2563EB", "description": "Primary hover — button hover state" },
+    { "name": "color.primary.700", "category": "color", "value": "#1D4ED8", "description": "Primary active — button active state" },
+    { "name": "color.surface.primary", "category": "color", "value": "#FFFFFF", "description": "Primary surface — main page background" },
+    { "name": "color.surface.secondary", "category": "color", "value": "#F9FAFB", "description": "Secondary surface — card backgrounds, sidebars" },
+    { "name": "color.surface.tertiary", "category": "color", "value": "#F3F4F6", "description": "Tertiary surface — input backgrounds, table stripes" },
+    { "name": "color.text.primary", "category": "color", "value": "#111827", "description": "Primary text — headings, body" },
+    { "name": "color.text.secondary", "category": "color", "value": "#6B7280", "description": "Secondary text — labels, helper text" },
+    { "name": "color.text.disabled", "category": "color", "value": "#9CA3AF", "description": "Disabled text" },
+    { "name": "color.error.500", "category": "color", "value": "#EF4444", "description": "Error — validation, destructive" },
+    { "name": "color.success.500", "category": "color", "value": "#22C55E", "description": "Success — confirmations, positive states" },
+    { "name": "color.warning.500", "category": "color", "value": "#F59E0B", "description": "Warning — caution states" },
+    { "name": "spacing.0", "category": "spacing", "value": "0", "description": "No spacing" },
+    { "name": "spacing.1", "category": "spacing", "value": "4px", "description": "Tightest spacing — icon gaps" },
+    { "name": "spacing.2", "category": "spacing", "value": "8px", "description": "Small spacing — inline elements" },
+    { "name": "spacing.3", "category": "spacing", "value": "12px", "description": "Medium-small spacing — compact padding" },
+    { "name": "spacing.4", "category": "spacing", "value": "16px", "description": "Base spacing — default padding, gaps" },
+    { "name": "spacing.6", "category": "spacing", "value": "24px", "description": "Medium spacing — section gaps" },
+    { "name": "spacing.8", "category": "spacing", "value": "32px", "description": "Large spacing — section separation" },
+    { "name": "spacing.12", "category": "spacing", "value": "48px", "description": "Extra-large spacing — page sections" },
+    { "name": "spacing.16", "category": "spacing", "value": "64px", "description": "Page-level spacing" },
+    { "name": "type.heading.xl", "category": "typography", "value": "36px/1.2 Inter 700", "description": "Page title" },
+    { "name": "type.heading.lg", "category": "typography", "value": "28px/1.3 Inter 600", "description": "Section heading" },
+    { "name": "type.heading.md", "category": "typography", "value": "20px/1.4 Inter 600", "description": "Subsection heading" },
+    { "name": "type.heading.sm", "category": "typography", "value": "16px/1.5 Inter 600", "description": "Small heading" },
+    { "name": "type.body.lg", "category": "typography", "value": "18px/1.6 Inter 400", "description": "Large body text" },
+    { "name": "type.body.md", "category": "typography", "value": "16px/1.5 Inter 400", "description": "Default body text" },
+    { "name": "type.body.sm", "category": "typography", "value": "14px/1.5 Inter 400", "description": "Small body text" },
+    { "name": "type.caption", "category": "typography", "value": "12px/1.4 Inter 400", "description": "Captions, labels" },
+    { "name": "elevation.none", "category": "elevation", "value": "none", "description": "No shadow" },
+    { "name": "elevation.sm", "category": "elevation", "value": "0 1px 2px rgba(0,0,0,0.05)", "description": "Subtle lift — cards" },
+    { "name": "elevation.md", "category": "elevation", "value": "0 4px 6px rgba(0,0,0,0.07)", "description": "Medium lift — dropdowns" },
+    { "name": "elevation.lg", "category": "elevation", "value": "0 10px 15px rgba(0,0,0,0.1)", "description": "High lift — modals, popovers" },
+    { "name": "radius.none", "category": "border-radius", "value": "0", "description": "No rounding" },
+    { "name": "radius.sm", "category": "border-radius", "value": "4px", "description": "Subtle rounding — badges, chips" },
+    { "name": "radius.md", "category": "border-radius", "value": "8px", "description": "Default rounding — cards, inputs" },
+    { "name": "radius.lg", "category": "border-radius", "value": "12px", "description": "Large rounding — modals, overlays" },
+    { "name": "radius.full", "category": "border-radius", "value": "9999px", "description": "Pill shape — avatars, badges" }
+  ],
+  "standards": {
+    "propNamingConventions": {
+      "size-prop-must-use-scale": "^(sm|md|lg|xl)$",
+      "variant-prop-for-visual-styles": "variant",
+      "boolean-prefix-required": "^(is|has|should|can)",
+      "event-handler-prefix": "^on[A-Z]"
+    },
+    "a11yRequirements": [
+      "All interactive elements must have ARIA labels or be semantic HTML",
+      "Keyboard navigation must work for all interactive components",
+      "Color contrast must meet WCAG 2.1 AA (4.5:1 text, 3:1 large text)",
+      "Focus indicators must be visible in all color modes",
+      "Motion must respect prefers-reduced-motion",
+      "Screen reader announcements for dynamic content changes"
+    ],
+    "compositionPatterns": [
+      "Use Stack for vertical flow layouts",
+      "Use Flex for horizontal alignment",
+      "Use Grid for responsive grid layouts",
+      "Use Box as the base building block for custom containers",
+      "Compose Card with Card.Header, Card.Body, Card.Footer for structured cards",
+      "Use forwardRef for all components that wrap native elements"
+    ],
+    "antiPatterns": [
+      "inline styles for design properties",
+      "raw html button without design system",
+      "custom modal implementation",
+      "hardcoded pixel values for spacing",
+      "custom color variables outside token system",
+      "z-index wars with arbitrary values",
+      "custom breakpoint media queries"
+    ],
+    "breakpoints": {
+      "base": "0px",
+      "sm": "640px",
+      "md": "768px",
+      "lg": "1024px",
+      "xl": "1280px",
+      "2xl": "1536px"
+    },
+    "spacingScale": {
+      "0": "0",
+      "1": "4px",
+      "2": "8px",
+      "3": "12px",
+      "4": "16px",
+      "5": "20px",
+      "6": "24px",
+      "8": "32px",
+      "10": "40px",
+      "12": "48px",
+      "16": "64px"
+    }
+  }
+}

@@ -1,0 +1,267 @@
+# ==============================================================================
+# Exception Collector — GitHub Actions workflow
+#
+# Scans PR diffs for @governance-exception comments, validates them, and
+# posts a summary on the PR. This ensures reviewers see every exception
+# at a glance without hunting through code.
+#
+# Runs alongside the other governance gates. Does not block on its own
+# (the lint rules and validate_exception handle blocking), but surfaces
+# everything for human review.
+# ==============================================================================
+
+name: Governance Exception Report
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  collect-exceptions:
+    name: Collect & Report Governance Exceptions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Scan for governance exceptions in PR diff
+        id: scan
+        run: |
+          node -e "
+            const { execSync } = require('child_process');
+            const fs = require('fs');
+
+            // Get the full diff for this PR
+            const diff = execSync('git diff origin/main...HEAD').toString();
+
+            // Find all added lines containing @governance-exception
+            const diffLines = diff.split('\n');
+            const exceptions = [];
+            let currentFile = '';
+
+            for (let i = 0; i < diffLines.length; i++) {
+              const line = diffLines[i];
+
+              // Track current file
+              if (line.startsWith('+++ b/')) {
+                currentFile = line.slice(6);
+                continue;
+              }
+
+              // Only look at added lines
+              if (!line.startsWith('+') || line.startsWith('+++')) continue;
+
+              if (line.includes('@governance-exception')) {
+                // Collect the full exception block (consecutive // lines after the marker)
+                const exceptionLines = [line.slice(1).trim()]; // Remove the '+' prefix
+                let j = i + 1;
+                while (j < diffLines.length && diffLines[j].startsWith('+') && diffLines[j].match(/^\+\s*\/\//)) {
+                  exceptionLines.push(diffLines[j].slice(1).trim());
+                  j++;
+                }
+
+                // Parse the exception fields
+                const exception = {
+                  file: currentFile,
+                  raw: exceptionLines.join('\n'),
+                  ruleId: '',
+                  reason: '',
+                  impact: '',
+                  mitigation: '',
+                  expires: '',
+                  score: '',
+                };
+
+                for (const el of exceptionLines) {
+                  const match = el.match(/^\/\/\s*@governance-exception\s+(.+)/);
+                  if (match) exception.ruleId = match[1].trim();
+
+                  const fieldMatch = el.match(/^\/\/\s*(Reason|Impact|Mitigation|Expires|Score):\s*(.+)/);
+                  if (fieldMatch) {
+                    const field = fieldMatch[1].toLowerCase();
+                    exception[field] = fieldMatch[2].trim();
+                  }
+                }
+
+                exceptions.push(exception);
+              }
+            }
+
+            // Also scan for EXPIRED exceptions in the full codebase (not just diff)
+            const allFiles = execSync('git ls-files \"*.ts\" \"*.tsx\"').toString().split('\n').filter(Boolean);
+            const expiredExceptions = [];
+            const now = new Date();
+
+            for (const file of allFiles) {
+              if (!fs.existsSync(file)) continue;
+              const content = fs.readFileSync(file, 'utf-8');
+              const lines = content.split('\n');
+
+              for (let i = 0; i < lines.length; i++) {
+                if (!lines[i].includes('@governance-exception')) continue;
+
+                // Look for Expires field
+                for (let j = i; j < Math.min(i + 8, lines.length); j++) {
+                  const expiresMatch = lines[j].match(/\/\/\s*Expires:\s*(\d{4}-\d{2}-\d{2})/);
+                  if (expiresMatch) {
+                    const expDate = new Date(expiresMatch[1]);
+                    if (expDate <= now) {
+                      const ruleMatch = lines[i].match(/@governance-exception\s+(\S+)/);
+                      expiredExceptions.push({
+                        file,
+                        line: i + 1,
+                        ruleId: ruleMatch ? ruleMatch[1] : 'unknown',
+                        expiredDate: expiresMatch[1],
+                      });
+                    }
+                    break;
+                  }
+                }
+              }
+            }
+
+            // Also find bare eslint-disable / ts-ignore without governance exception
+            const bareSuppressions = [];
+            const changedFiles = execSync('git diff --name-only origin/main...HEAD').toString().split('\n').filter(f => f.match(/\.(ts|tsx)$/));
+
+            for (const file of changedFiles) {
+              if (!fs.existsSync(file)) continue;
+              const addedLines = execSync('git diff origin/main...HEAD -- ' + file).toString()
+                .split('\n')
+                .filter(l => l.startsWith('+') && !l.startsWith('+++'));
+
+              for (const line of addedLines) {
+                const content = line.slice(1); // remove '+'
+                const hasSuppression = content.match(/eslint-disable|@ts-ignore|@ts-expect-error/);
+                const hasException = content.includes('@governance-exception');
+
+                if (hasSuppression && !hasException) {
+                  // Check if a governance-exception comment exists nearby in the diff
+                  // (it might be on the line above)
+                  const idx = addedLines.indexOf(line);
+                  const prevLine = idx > 0 ? addedLines[idx - 1] : '';
+                  if (!prevLine.includes('@governance-exception')) {
+                    bareSuppressions.push({ file, content: content.trim() });
+                  }
+                }
+              }
+            }
+
+            // Write output for the next step
+            const report = { exceptions, expiredExceptions, bareSuppressions };
+            fs.writeFileSync('exception-report.json', JSON.stringify(report, null, 2));
+            console.log(JSON.stringify({
+              newExceptions: exceptions.length,
+              expired: expiredExceptions.length,
+              bareSuppression: bareSuppressions.length,
+            }));
+          "
+
+      - name: Post exception report to PR
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('exception-report.json', 'utf-8'));
+
+            // Don't post if there's nothing to report
+            if (report.exceptions.length === 0 && report.expiredExceptions.length === 0 && report.bareSuppressions.length === 0) {
+              console.log('No exceptions to report.');
+              return;
+            }
+
+            let body = '## Governance Exception Report\n\n';
+
+            // New exceptions in this PR
+            if (report.exceptions.length > 0) {
+              body += `### New Exceptions (${report.exceptions.length})\n\n`;
+              body += 'These governance rules are being excepted in this PR. **Review the justifications carefully.**\n\n';
+
+              for (const ex of report.exceptions) {
+                const scoreMatch = ex.score.match(/(\d+)\/(\d+)/);
+                const scoreBadge = scoreMatch
+                  ? (parseInt(scoreMatch[1]) >= 14 ? '✅' : '⚠️')
+                  : '❓';
+
+                body += `<details>\n`;
+                body += `<summary>${scoreBadge} <code>${ex.ruleId}</code> in <code>${ex.file}</code></summary>\n\n`;
+                body += `| Field | Value |\n|-------|-------|\n`;
+                body += `| **Rule** | \`${ex.ruleId}\` |\n`;
+                body += `| **Reason** | ${ex.reason} |\n`;
+                body += `| **Impact** | ${ex.impact} |\n`;
+                body += `| **Mitigation** | ${ex.mitigation} |\n`;
+                body += `| **Expires** | ${ex.expires || 'not set'} |\n`;
+                body += `| **Score** | ${ex.score || 'not scored'} |\n`;
+                body += `\n</details>\n\n`;
+              }
+            }
+
+            // Expired exceptions in the codebase
+            if (report.expiredExceptions.length > 0) {
+              body += `### ⏰ Expired Exceptions (${report.expiredExceptions.length})\n\n`;
+              body += 'These exceptions have passed their expiration date and need to be addressed:\n\n';
+
+              for (const ex of report.expiredExceptions) {
+                body += `- \`${ex.ruleId}\` in \`${ex.file}:${ex.line}\` — expired ${ex.expiredDate}\n`;
+              }
+              body += '\n';
+            }
+
+            // Bare suppressions without governance exceptions
+            if (report.bareSuppressions.length > 0) {
+              body += `### 🚫 Unexcepted Suppressions (${report.bareSuppressions.length})\n\n`;
+              body += '**These lint/type suppressions do not have a governance exception comment.** ';
+              body += 'Every `eslint-disable`, `@ts-ignore`, or `@ts-expect-error` must be accompanied by a `@governance-exception` comment.\n\n';
+
+              for (const s of report.bareSuppressions) {
+                body += `- \`${s.file}\`: \`${s.content.substring(0, 100)}\`\n`;
+              }
+              body += '\n';
+            }
+
+            body += '\n---\n*Generated by the Governance Exception Collector*';
+
+            // Post as a PR comment (or update existing one)
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c => c.body.includes('Governance Exception Report'));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Fail if bare suppressions found
+        run: |
+          node -e "
+            const report = require('./exception-report.json');
+            if (report.bareSuppressions.length > 0) {
+              console.log('::error::Found ' + report.bareSuppressions.length + ' lint/type suppressions without governance exception comments.');
+              console.log('Every eslint-disable, @ts-ignore, and @ts-expect-error must have a @governance-exception comment.');
+              process.exit(1);
+            }
+            if (report.expiredExceptions.length > 0) {
+              console.log('::warning::Found ' + report.expiredExceptions.length + ' expired governance exceptions. These should be addressed.');
+            }
+          "

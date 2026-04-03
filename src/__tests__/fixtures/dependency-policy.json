@@ -1,0 +1,6 @@
+{
+  "allowList": ["lodash", "zod", "express"],
+  "blockList": ["request", "moment"],
+  "blockedLicenses": ["GPL-3.0", "AGPL-3.0"],
+  "maxDaysSincePublish": 730
+}

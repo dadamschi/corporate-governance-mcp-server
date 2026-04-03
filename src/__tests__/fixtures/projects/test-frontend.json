@@ -1,0 +1,36 @@
+{
+  "name": "test-frontend",
+  "description": "A test frontend application.",
+  "type": "frontend-app",
+  "team": "frontend",
+  "stack": {
+    "runtime": "Node.js 20",
+    "framework": "Next.js",
+    "testFramework": "Vitest"
+  },
+  "architecture": {
+    "overview": "A Next.js frontend app.",
+    "directoryStructure": "src/\n├── components/\n├── pages/\n└── utils/",
+    "rules": [
+      "All components must use design system primitives.",
+      "Pages must not contain business logic."
+    ]
+  },
+  "canonicalExamples": [
+    {
+      "label": "Component",
+      "path": "src/components/UserCard.tsx",
+      "rationale": "Shows the standard component pattern."
+    }
+  ],
+  "ruleOverrides": {
+    "quality/no-ai-slop": "warning"
+  },
+  "integrations": [
+    {
+      "serviceName": "user-service",
+      "protocol": "rest",
+      "contractPath": "contracts/user-service.json"
+    }
+  ]
+}

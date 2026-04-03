@@ -1,0 +1,80 @@
+{
+  "packageName": "@test/design-system",
+  "version": "1.0.0",
+  "generatedAt": "2026-04-01T00:00:00Z",
+  "components": [
+    {
+      "name": "Button",
+      "package": "@test/design-system",
+      "importPath": "@test/design-system/components/Button",
+      "version": "1.0.0",
+      "description": "A clickable button for user actions and form submissions.",
+      "usageGuidance": "Use for primary actions, form submissions, and CTAs. Use variant='destructive' for delete actions.",
+      "props": [
+        { "name": "variant", "type": "'primary' | 'secondary' | 'destructive'", "required": false, "defaultValue": "primary", "description": "Visual style variant." },
+        { "name": "size", "type": "'sm' | 'md' | 'lg'", "required": false, "defaultValue": "md", "description": "Button size." },
+        { "name": "isDisabled", "type": "boolean", "required": false, "description": "Whether the button is disabled." }
+      ],
+      "variants": [
+        { "name": "primary", "description": "Main call-to-action style." },
+        { "name": "secondary", "description": "Secondary actions." },
+        { "name": "destructive", "description": "Delete and destructive actions." }
+      ],
+      "keywords": ["action", "click", "submit", "cta", "press"],
+      "category": "data-input",
+      "a11y": ["Requires accessible label", "Supports keyboard activation"],
+      "compositionNotes": "Use within a Flex or Stack for button groups."
+    },
+    {
+      "name": "ProfileCard",
+      "package": "@test/design-system",
+      "importPath": "@test/design-system/components/ProfileCard",
+      "version": "1.0.0",
+      "description": "Displays user profile information including avatar, name, and role.",
+      "usageGuidance": "Use to show user identity in headers, sidebars, and member lists.",
+      "props": [
+        { "name": "userId", "type": "string", "required": true, "description": "User identifier." },
+        { "name": "variant", "type": "'compact' | 'full'", "required": false, "defaultValue": "full", "description": "Display mode." }
+      ],
+      "variants": [
+        { "name": "compact", "description": "Avatar and name only." },
+        { "name": "full", "description": "Avatar, name, role, and status." }
+      ],
+      "keywords": ["user", "profile", "avatar", "member", "identity", "person"],
+      "category": "data-display",
+      "a11y": ["Includes alt text for avatar"],
+      "compositionNotes": "Works inside Card or as a standalone element."
+    },
+    {
+      "name": "OldModal",
+      "package": "@test/design-system",
+      "importPath": "@test/design-system/components/OldModal",
+      "version": "0.5.0",
+      "description": "A dialog overlay for focused tasks.",
+      "usageGuidance": "Deprecated. Use Dialog instead.",
+      "props": [],
+      "variants": [],
+      "keywords": ["dialog", "modal", "overlay", "popup"],
+      "category": "overlay",
+      "deprecated": true,
+      "replacedBy": "Dialog"
+    }
+  ],
+  "tokens": [
+    { "name": "color.primary.500", "category": "color", "value": "#3B82F6", "description": "Primary brand color" },
+    { "name": "color.error.500", "category": "color", "value": "#EF4444", "description": "Error state color" },
+    { "name": "spacing.4", "category": "spacing", "value": "16px", "description": "Base spacing unit" },
+    { "name": "spacing.8", "category": "spacing", "value": "32px", "description": "Double spacing" }
+  ],
+  "standards": {
+    "propNamingConventions": {
+      "size-prop": "^(sm|md|lg|xl)$",
+      "boolean-prefix": "^(is|has|should|can)"
+    },
+    "a11yRequirements": ["ARIA labels", "Keyboard navigation", "Focus management"],
+    "compositionPatterns": ["Use Stack for vertical layout", "Use Flex for horizontal layout"],
+    "antiPatterns": ["inline styles", "custom modal", "z-index wars"],
+    "breakpoints": { "sm": "640px", "md": "768px", "lg": "1024px" },
+    "spacingScale": { "1": "4px", "2": "8px", "4": "16px", "8": "32px" }
+  }
+}
